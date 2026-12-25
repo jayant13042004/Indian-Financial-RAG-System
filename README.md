@@ -1,171 +1,301 @@
 # Citation-Verified RAG for Indian Financial Regulations
 
-Ask questions about **RBI Master Directions** and **SEBI Master Circulars** and get an answer with a **verbatim quote, document, section and page** for every claim. Each quote is checked in code against the source passage. If the documents don't answer the question, the system says **"not found"** instead of guessing.
+An evaluation-driven Retrieval-Augmented Generation (RAG) system for answering questions about **RBI Master Directions and SEBI Master Circulars** with verified source citations and confidence-based refusals.
 
-The core of this project is an **evaluation**: a hand-built question set with known source passages, and a table showing how each retrieval improvement changed quality, latency and cost.
+Built to explore how retrieval strategies, document structure, and citation verification affect the reliability of RAG systems in the financial regulatory domain.
 
-![Demo](docs/demo.png)  <!-- add a screenshot or GIF of the UI here -->
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-red)
+![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-## Results
+## Highlights
 
-> Fill this table from `results/results.md` after running the evaluation. Report every row, including steps that did not help.
+- **100% Recall@5** on the retrieval benchmark using hybrid search, up from 80.2% with the dense retrieval baseline.
+- **31.6% improvement in MRR** through section-aware chunking and hybrid retrieval.
+- **58 ms median retrieval latency** on a CPU-only laptop.
+- Approximately **30 regulatory documents and 6,938 indexed chunks** across two chunking strategies.
+- **81-question evaluation benchmark** with reference answers and source-page annotations.
+- Programmatic citation verification, confidence-based refusals, and per-query cost tracking.
+- Six-configuration ablation study to evaluate retrieval improvements independently.
 
-| Config | Recall@5 | MRR | Faithfulness | Correctness | Refusal acc. | False refusal | p50 latency | $/query |
-|---|---|---|---|---|---|---|---|---|
-| 0 baseline (fixed chunks + dense) | XX% | X.XX | XX% | XX% | XX% | XX% | X s | $X |
-| 1 + section-aware chunking | | | | | | | | |
-| 2 + hybrid search (BM25 + RRF) | | | | | | | | |
-| 3 + cross-encoder reranker | | | | | | | | |
-| 4 + query rewriting | | | | | | | | |
-| 5 + metadata filters | | | | | | | | |
+## Demo
 
-- Evaluation set: **N** questions (**N** answerable, **N** unanswerable), written and verified by hand against the PDFs.
-- The LLM judge was checked against 20 hand-labelled samples: **XX%** agreement.
-- Latency was measured on a CPU-only Windows laptop. The reranker dominates search time; a GPU or a hosted reranker would remove most of it.
+<!-- Add an application screenshot at docs/demo.png and uncomment the line below. -->
 
-**Key findings** (replace with your own):
-1. _What helped most, and by how much._
-2. _What did not help, and a likely reason._
-3. _The quality vs. latency trade-off you chose._
-
-## Example
+<!-- ![Application Demo](docs/demo.png) -->
 
 **Question:** How often must KYC be updated for medium-risk and low-risk customers?
 
-**Answer:** For medium-risk customers, once in every eight years, and for low-risk customers, once in every 10 years from the date of opening of the account or the last KYC updation.
+**Answer:** Once every eight years for medium-risk customers and once every ten years for low-risk customers, from the date of account opening or the last KYC updation.
 
-**Source:** Know Your Customer Directions, 2025, section *E. On-going Due Diligence*, pages 41-42 (quote verified against the source chunk).
+**Source:** Know Your Customer Directions, 2025 — E. On-going Due Diligence, pages 41–42.
 
-Questions the documents do not answer (for example, a specific penalty amount that is not stated) return **"not found"**.
+The system returns supporting quotations with document, section, and page references. When sufficient evidence is unavailable, it returns **"not found"** rather than an unsupported answer.
+
+## Evaluation Results
+
+Six cumulative configurations are designed to isolate the impact of individual retrieval enhancements.
+
+### Retrieval Performance
+
+| Configuration | Recall@5 | MRR | Retrieval p50 |
+|---|---:|---:|---:|
+| 0 — Fixed chunks + dense retrieval | 80.2% | 0.648 | 36 ms |
+| 1 — + Section-aware chunking | 85.2% | 0.727 | 37 ms |
+| **2 — + Hybrid search (BM25 + RRF)** | **100.0%** | **0.853** | **58 ms** |
+| 3 — + Cross-encoder reranking | 96.3% | 0.807 | 784 ms |
+| 4 — + Query rewriting | Pending | Pending | Pending |
+| 5 — + Metadata filtering | Pending | Pending | Pending |
+
+*Measured on an 81-question benchmark using a CPU-only Windows laptop. Latency in this table excludes answer generation.*
+
+### Key Findings
+
+- **Section-aware chunking** improved Recall@5 by 5 percentage points with negligible additional retrieval latency.
+- **Hybrid search** produced the largest improvement, increasing Recall@5 by 19.8 percentage points over the baseline.
+- **Cross-encoder reranking** reduced Recall@5 and MRR while increasing median retrieval latency by approximately 13.5× compared with hybrid retrieval alone.
+- Based on completed experiments, **section-aware chunking with hybrid retrieval** provides the strongest quality-latency trade-off.
+
+These results demonstrate that additional architectural complexity does not necessarily improve RAG performance.
+
+Full end-to-end evaluation covers answer faithfulness, correctness, refusal accuracy, false-refusal rate, p50/p95 latency, and estimated inference cost. These experiments are currently in progress.
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[RBI and SEBI PDFs] --> B[PDF Parsing and Metadata Extraction]
+    B --> C[Fixed-size / Section-aware Chunking]
+    C --> D[BGE Embeddings]
+    D --> E[Qdrant Vector Index]
+    C --> F[BM25 Index]
+
+    Q[User Question] --> R[Optional Query Rewriting and Filters]
+    R --> G[Dense Retrieval]
+    R --> H[Sparse Retrieval]
+    E --> G
+    F --> H
+    G --> I[Reciprocal Rank Fusion]
+    H --> I
+    I --> J[Optional Cross-encoder Reranking]
+    J --> K[Top-5 Context Chunks]
+    K --> L{Confidence Gate}
+    L -->|Insufficient| N[Not Found]
+    L -->|Sufficient| M[Gemini LLM]
+    M --> O{Citation Verification}
+    O -->|No valid citation| N
+    O -->|Valid citation| P[Answer with Sources]
+    P --> S[FastAPI / Web UI]
+    N --> S
+```
 
 ## Features
 
-- **Verified citations:** the model must return exact quotes; code checks each quote is a substring of the cited chunk. If no quote verifies, the answer is discarded.
-- **Refusals:** low retrieval confidence, an unverifiable answer, or the model's own "not found" all lead to a refusal.
-- **Hybrid retrieval:** dense vectors (Qdrant) and BM25 keyword search, merged with reciprocal rank fusion.
-- **Reranking:** a cross-encoder re-scores the candidates.
-- **Query rewriting** and **metadata filters** (regulator, document year), both measured separately in the evaluation.
-- **Tracking:** latency, token counts and cost are logged per query (SQLite) and exposed at `/stats`.
-- **Web UI** with a regulator filter, expandable sources, verified badges and timing.
+- **Citation verification:** Checks generated supporting quotations against the retrieved source passages.
+- **Confidence-based refusals:** Rejects answers when retrieval confidence is insufficient or no supporting citation passes verification.
+- **Section-aware chunking:** Preserves regulatory headings, clauses, and document metadata.
+- **Hybrid retrieval:** Combines semantic vector search and BM25 using Reciprocal Rank Fusion.
+- **Optional retrieval enhancements:** Cross-encoder reranking, LLM-based query rewriting, and metadata filtering.
+- **Evaluation framework:** Measures the incremental contribution of retrieval components through ablation experiments.
+- **Observability:** Logs latency, token consumption, and estimated inference cost in SQLite.
+- **Web interface:** Provides regulator filters, expandable sources, citation verification indicators, and response timing.
 
-## How it works
+## Tech Stack
 
-```
-PDFs -> PyMuPDF parse (headers/footers removed)
-     -> two chunk sets: fixed-size (~350 words) | section-aware (split at headings)
-     -> bge-small embeddings -> Qdrant        + BM25 index (in memory)
+| Component | Technology |
+|---|---|
+| Language | Python |
+| Document parsing | PyMuPDF |
+| Embeddings | BAAI/bge-small-en-v1.5 |
+| Vector database | Qdrant |
+| Sparse retrieval | BM25 |
+| Rank fusion | Reciprocal Rank Fusion (RRF) |
+| Reranker | cross-encoder/ms-marco-MiniLM-L-6-v2 |
+| Answer generation | Google Gemini |
+| LLM judge | Google Gemini |
+| Backend | FastAPI |
+| Frontend | HTML, CSS, JavaScript |
+| Query tracking | SQLite |
+| Evaluation | Custom Python evaluation framework |
+| Containerization | Docker |
 
-Question -> [rewrite] -> [filters] -> dense + BM25 -> RRF -> [rerank] -> top 5
-         -> confidence gate -> LLM returns JSON {answer, quotes}
-         -> each quote verified against its chunk -> answer or "not found"
-         -> FastAPI /ask -> web UI; every call logged
-```
+The core retrieval and generation pipeline is implemented without LangChain, allowing individual components to be independently configured, inspected, and evaluated.
 
-## Tech stack
+## Document Corpus
 
-Python, PyMuPDF, sentence-transformers (`BAAI/bge-small-en-v1.5` embeddings, `BAAI/bge-reranker-base` reranker), Qdrant (embedded mode), rank-bm25, Google Gemini API (answering and judging), FastAPI, plain HTML/JS front end, optional Streamlit UI, Docker.
+Approximately 30 publicly available documents sourced from the official [RBI](https://www.rbi.org.in/) and [SEBI](https://www.sebi.gov.in/) websites.
 
-## Corpus
+| Regulator | Coverage |
+|---|---|
+| RBI | KYC, banking, NBFCs, digital payments, fraud risk management, cybersecurity, lending, credit cards and compliance |
+| SEBI | LODR, mutual funds, stock brokers, depositories, ICDR, portfolio managers, investment advisers and AIFs |
 
-About 30 public documents downloaded from rbi.org.in and sebi.gov.in:
+| Chunking strategy | Indexed chunks |
+|---|---:|
+| Fixed-size chunking | 2,906 |
+| Section-aware chunking | 4,032 |
+| **Total** | **6,938** |
 
-- **RBI (about 22):** Commercial Banks directions (KYC, responsible business conduct, credit and debit cards, interest rates, credit information reporting, fraud risk management, outsourcing, cybersecurity, digital payment security, compliance, internal ombudsman), NBFC directions (scale-based regulation, P2P lending, account aggregator, microfinance), payments (payment aggregators, prepaid instruments, authentication, cyber resilience for payment operators), priority sector lending, repo, credit derivatives.
-- **SEBI (about 8):** master circulars for LODR, mutual funds, stock brokers, depositories, ICDR, portfolio managers, investment advisers and alternative investment funds.
+Document metadata and versions are maintained in `data/manifest.csv`.
 
-Documents are listed with their versions and dates in `data/manifest.csv`. The PDFs themselves are not committed; see Setup.
+## Getting Started
 
-## Setup (Windows PowerShell)
+### 1. Installation
 
 ```powershell
-git clone https://github.com/YOUR_USERNAME/indian-fin-reg-rag.git
-cd indian-fin-reg-rag
+git clone https://github.com/YOUR_USERNAME/rbi-sebi-rag.git
+cd rbi-sebi-rag
+
 python -m venv .venv
-.venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env      # then add your GEMINI_API_KEY
 ```
 
-1. Download the PDFs listed in `data/manifest.csv` from the RBI and SEBI websites into `data/pdfs/` (file names must match the manifest exactly).
-2. Build the index (one time; embedding about 7,000 chunks takes a while on CPU):
-   ```powershell
-   python -m rag.ingest
-   ```
-3. Start the app:
-   ```powershell
-   $env:GEMINI_API_KEY="your_key"
-   python -m uvicorn api:app --port 8000
-   ```
-4. Open **http://127.0.0.1:8000**. API docs are at `/docs`, usage statistics at `/stats`.
+### 2. Environment Configuration
 
-Only one process can open the local Qdrant index at a time. Stop the API before running the evaluation or any other script that uses the index.
-
-## Evaluation
-
-The evaluation is the point of the project.
-
-**Question set (`eval/questions.jsonl`):** each answerable question has a gold answer and the gold source document and pages, checked by hand. About 10 questions are deliberately unanswerable to test refusals. Gold labels are document + page ranges, so fixed-size and section-aware chunking are compared fairly.
-
-**Metrics**
-- **Recall@5 and MRR:** is a chunk from the gold pages retrieved, and how high does it rank?
-- **Faithfulness:** does every claim in the answer stay within the retrieved text? (LLM judge)
-- **Correctness:** does the answer match the gold answer? (LLM judge)
-- **Refusal accuracy and false-refusal rate:** does it decline unanswerable questions without declining answerable ones?
-- **Latency and cost** per query.
-
-**Run it**
 ```powershell
-python scripts\validate_questions.py     # check question file format and page numbers
-python eval\run_eval.py --no-gen         # retrieval metrics only (fast, no LLM calls)
-python eval\run_eval.py                  # full ladder, writes results/results.md
-python eval\judge_check.py               # after hand-labelling results/judge_sample.csv
+Copy-Item .env.example .env
 ```
 
-The configurations are cumulative, so each row differs from the row above by exactly one change, which isolates that change's effect.
+Add your Gemini API key to `.env`:
 
-## Project structure
-
-```
-api.py                 FastAPI app: /ask, /stats, /health, serves the UI at /
-static/index.html      Web UI
-app.py                 Optional Streamlit UI
-rag/
-  config.py            Models, paths, and the experiment ladder
-  ingest.py            Parse PDFs, chunk (fixed + section-aware), embed, index
-  retrieve.py          Dense, BM25, RRF, reranker, metadata filters
-  generate.py          Gemini calls, query rewrite, answer + quote verification
-  pipeline.py          Ties retrieval and generation together, refusal gate, logging
-  tracking.py          SQLite query log and stats
-eval/                  Question drafting, evaluation runner, judge check
-scripts/               Download helper, question validator, heading inspector
-data/manifest.csv      Document list: file, regulator, title, date
-results/               Evaluation outputs
+```env
+GEMINI_API_KEY=your_api_key
+EMBED_MODEL=BAAI/bge-small-en-v1.5
+RERANK_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2
 ```
 
-## Design decisions
+Model selection and retrieval parameters are configurable.
 
-- **No LangChain.** Chunking, fusion, reranking and citation checking are small, explicit functions, so each component can be swapped and measured on its own.
-- **Quote verification over trust.** A model can write a convincing citation that is not in the source. Checking each quote as a substring of the retrieved chunk makes citation errors detectable.
-- **Gold labels by page, not chunk.** This keeps the comparison between chunking strategies fair.
-- **Refusal gate on retrieval confidence**, calibrated on the evaluation set (see limitations).
+### 3. Build the Index
 
-## Limitations
+Download the documents listed in `data/manifest.csv` into `data/pdfs/`, ensuring the filenames match the manifest.
 
-- **Refusal threshold is calibrated on the same questions it is evaluated on**, and there are only about 10 unanswerable questions, so refusal numbers are optimistic. A held-out split would fix this.
-- **Heading detection is heuristic** (font size, bold, regex). Some table header cells are mistaken for headings, which produces noisy section labels in a few documents.
-- **Tables are flattened to plain text**, so table-heavy answers can lose structure.
-- **No OCR.** Scanned PDFs are not supported.
-- **CPU latency.** Search takes tens of seconds per query on a laptop CPU because of the reranker.
-- **LLM judge bias.** The judge may favour answers from its own model family; it was validated on only 20 hand-labelled samples.
-- **Rule-based filters** can exclude the right document when a question names one regulator but the answer is in the other's document.
-- **Coverage.** Only the documents in the manifest are indexed, and regulations change; re-ingest when documents are updated.
+```powershell
+python -m rag.ingest
+```
 
-## Roadmap
+This performs PDF parsing, chunking, embedding generation, and vector indexing.
 
-- Held-out test split for refusal calibration
-- Better heading detection and table-aware parsing
-- Faster reranking (GPU, smaller model, or hosted reranker)
-- Docker deployment with a hosted demo
+### 4. Run the Application
+
+```powershell
+python -m uvicorn api:app --port 8000
+```
+
+Open **http://127.0.0.1:8000**.
+
+| Endpoint | Description |
+|---|---|
+| `/` | Web application |
+| `/ask` | Question-answering API (POST) |
+| `/docs` | Interactive API documentation |
+| `/stats` | Query and performance statistics |
+| `/health` | Health check |
+
+A GPU is optional. Stop the API server before running evaluation scripts because embedded Qdrant allows only one accessing process at a time.
+
+## Evaluation Methodology
+
+The benchmark contains 81 questions with reference answers and source annotations, including deliberately unanswerable questions to evaluate refusal behaviour.
+
+Gold retrieval labels use **document IDs and page ranges rather than chunk IDs**, allowing fair comparisons between chunking strategies.
+
+### Metrics
+
+| Metric | Purpose |
+|---|---|
+| Recall@5 | Relevant source retrieval within the top five results |
+| MRR | Ranking quality of the first relevant result |
+| Faithfulness | Whether generated claims are supported by retrieved context |
+| Correctness | Agreement with the reference answer |
+| Refusal accuracy | Correct rejection of unanswerable questions |
+| False refusal rate | Incorrect rejection of answerable questions |
+| p50 / p95 latency | Median and tail response latency |
+| Cost per query | Estimated API inference cost |
+
+Answer quality is evaluated using an LLM judge, with support for manual agreement validation.
+
+### Reproduce the Experiments
+
+```powershell
+# Validate benchmark
+python scripts/validate_questions.py
+
+# Retrieval-only evaluation without LLM calls
+python eval/run_eval.py --no-gen --configs 0,1,2,3
+
+# End-to-end evaluation of hybrid retrieval
+python eval/run_eval.py --configs 2
+
+# Complete ablation study
+python eval/run_eval.py
+
+# Human vs. LLM judge agreement
+python eval/judge_check.py
+```
+
+Evaluation outputs include aggregate metrics, per-question results, calibrated thresholds, and samples for human annotation.
+
+Configurations involving query rewriting require LLM calls even in retrieval-only mode.
+
+## Project Structure
+
+```text
+rbi-sebi-rag/
+├── api.py                   # FastAPI backend
+├── app.py                   # Optional Streamlit interface
+├── static/
+│   └── index.html           # Web interface
+├── rag/
+│   ├── config.py            # Models and experiment configurations
+│   ├── ingest.py            # Parsing, chunking and indexing
+│   ├── retrieve.py          # Retrieval, fusion and reranking
+│   ├── generate.py          # LLM generation and citation verification
+│   ├── pipeline.py          # RAG orchestration and refusal gate
+│   └── tracking.py          # Latency, token and cost tracking
+├── eval/
+│   ├── questions.jsonl      # Evaluation benchmark
+│   ├── run_eval.py          # Ablation and evaluation runner
+│   └── judge_check.py       # Human-judge agreement
+├── scripts/                 # Data preparation and validation
+├── data/
+│   └── manifest.csv         # Document metadata
+├── results/                 # Evaluation outputs
+├── requirements.txt
+├── Dockerfile
+└── README.md
+```
+
+## Engineering Decisions
+
+**Hybrid retrieval over dense-only search.** Regulatory documents contain precise terminology, abbreviations, and numerical requirements. Combining semantic and lexical retrieval improved benchmark coverage substantially.
+
+**Optional reranking.** The tested cross-encoder introduced additional latency without improving retrieval quality. Hybrid retrieval is therefore the preferred configuration based on the completed experiments.
+
+**Citation verification over model trust.** Supporting quotations are checked programmatically rather than accepting generated citations at face value.
+
+**Configuration-specific confidence thresholds.** Dense similarity and cross-encoder scores have different distributions, requiring separate refusal thresholds.
+
+**Explicit pipeline implementation.** Retrieval, generation, verification, and evaluation are independently implemented to simplify debugging, experimentation, and component replacement.
+
+## Limitations and Future Improvements
+
+- Refusal thresholds are calibrated on the evaluation dataset itself. A held-out test set is needed for reliable generalization estimates.
+- Exact quote verification confirms that a quotation exists, but does not guarantee that it logically supports every generated claim.
+- Heuristic heading detection and flattened PDF tables can lose document structure. Scanned PDFs are not supported.
+- The benchmark and indexed corpus cover a limited subset of financial regulations.
+- Generation and automated judging depend on external API availability and rate limits.
+
+Planned improvements include held-out evaluation, human validation of the LLM judge, LangSmith integration, table-aware parsing, claim-level citation verification, and hosted deployment.
 
 ## Disclaimer
 
-This is a portfolio project. It returns information from the indexed documents only and is not legal or compliance advice. Always check the source document before acting on an answer.
+This is an educational and portfolio project, not a legal, financial, or compliance advisory service. Answers are limited to the indexed document versions and may be incomplete or outdated. Always verify information against the latest official regulatory documents.
+
+## Author
+
+**Jayant Jagtap**  
+Indian Institute of Technology Hyderabad
