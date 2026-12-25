@@ -1666,6 +1666,7 @@ dependencies = [
     { name = "requests" },
     { name = "sentence-transformers" },
     { name = "streamlit" },
+    { name = "tqdm" },
     { name = "uvicorn" },
 ]
 
@@ -1682,6 +1683,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.34.2" },
     { name = "sentence-transformers", specifier = ">=6.3.0" },
     { name = "streamlit", specifier = ">=1.69.0" },
+    { name = "tqdm", specifier = ">=4.70.2" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 

@@ -1,0 +1,6 @@
+{
+  "0 baseline (fixed + dense)": 0.0,
+  "1 + section chunking": 0.0,
+  "2 + hybrid (BM25+RRF)": 0.0,
+  "3 + reranker": 0.0
+}
