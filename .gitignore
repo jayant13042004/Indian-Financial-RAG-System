@@ -1,0 +1,27 @@
+# Secrets (never commit)
+.env
+
+# Python environments and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated data (rebuild with `python -m rag.ingest`)
+data/qdrant/
+data/chunks_*.jsonl
+data/embed_cache.pkl
+data/queries.db
+data/thresholds.json
+
+# Source PDFs (large; list them in data/manifest.csv instead)
+data/pdfs/*.pdf
+
+# Eval drafts (keep eval/questions.jsonl, it's a core deliverable)
+eval/questions_draft.jsonl
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

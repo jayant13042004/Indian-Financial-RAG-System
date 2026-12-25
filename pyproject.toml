@@ -1,0 +1,30 @@
+[project]
+name = "rbi-sebi-rag"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "jayant13042004", email = "jayantvjagtap2004@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.4",
+    "google-genai>=3.12.0",
+    "groq>=1.7.0",
+    "numpy>=2.5.5",
+    "pymupdf>=2.3",
+    "python-dotenv>=1.2.4",
+    "qdrant-client>=1.21.0",
+    "rank-bm25>=0.2.2",
+    "requests>=2.34.2",
+    "sentence-transformers>=6.3.0",
+    "streamlit>=1.69.0",
+    "uvicorn>=0.58.0",
+]
+
+[project.scripts]
+rbi-sebi-rag = "rbi_sebi_rag:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"

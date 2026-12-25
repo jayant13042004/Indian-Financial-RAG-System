@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBI / SEBI Regulations Assistant</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#ffffff; --text:#1c2230; --muted:#6a7385; --border:#e3e6ec;
+    --accent:#2f5bea; --accent-soft:#e9efff; --ok:#13795b; --ok-soft:#e3f6ef;
+    --warn:#9a6700; --warn-soft:#fff4d6; --err:#b42318; --err-soft:#fde8e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#12151c; --card:#1b1f29; --text:#e8ebf2; --muted:#9aa3b5; --border:#2b3140;
+      --accent:#7b9cff; --accent-soft:#222c4d; --ok:#4cc9a0; --ok-soft:#14302a;
+      --warn:#f0c14b; --warn-soft:#3a3016; --err:#ff8a80; --err-soft:#3b1d1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; }
+  textarea { width:100%; min-height:84px; resize:vertical; padding:12px 14px; font:inherit; color:inherit;
+             background:var(--bg); border:1px solid var(--border); border-radius:10px; outline:none; }
+  textarea:focus, select:focus, input:focus { border-color:var(--accent); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  select, input[type=number] { padding:9px 10px; font:inherit; color:inherit; background:var(--bg);
+             border:1px solid var(--border); border-radius:8px; outline:none; }
+  input[type=number] { width:130px; }
+  .spacer { flex:1; }
+  button { font:inherit; cursor:pointer; border-radius:9px; padding:9px 18px; border:1px solid var(--border);
+           background:var(--card); color:var(--text); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 0; }
+  .chip { font-size:13px; padding:5px 11px; border-radius:999px; background:var(--accent-soft);
+          color:var(--accent); border:none; cursor:pointer; text-align:left; }
+  .status { display:none; margin-top:16px; padding:12px 14px; border-radius:10px; background:var(--accent-soft);
+            color:var(--accent); align-items:center; gap:12px; }
+  .status.on { display:flex; }
+  .spin { width:16px; height:16px; border:2px solid currentColor; border-right-color:transparent;
+          border-radius:50%; animation:spin .8s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #results { margin-top:22px; display:flex; flex-direction:column; gap:16px; }
+  .qline { font-weight:600; margin:0 0 12px; }
+  .answer { white-space:pre-wrap; margin:0 0 6px; }
+  .banner { padding:12px 14px; border-radius:10px; margin-bottom:6px; }
+  .banner.nf { background:var(--warn-soft); color:var(--warn); }
+  .banner.err { background:var(--err-soft); color:var(--err); }
+  h3 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:18px 0 8px; }
+  details.src { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; background:var(--bg); }
+  details.src summary { cursor:pointer; padding:10px 12px; display:flex; gap:10px; align-items:flex-start; list-style:none; }
+  details.src summary::-webkit-details-marker { display:none; }
+  .src-title { flex:1; }
+  .src-title b { display:block; }
+  .src-title span { color:var(--muted); font-size:13px; }
+  .badge { font-size:12px; padding:2px 9px; border-radius:999px; white-space:nowrap; font-weight:600; }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.bad { background:var(--warn-soft); color:var(--warn); }
+  blockquote { margin:0; padding:2px 14px 14px 14px; color:var(--text); border-left:3px solid var(--accent);
+               margin:0 12px 12px; padding:2px 12px; font-size:14px; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 16px; color:var(--muted); font-size:12.5px; margin-top:14px;
+          padding-top:12px; border-top:1px solid var(--border); }
+  .small { color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .tools { display:flex; justify-content:flex-end; }
+  .link { background:none; border:none; color:var(--muted); padding:0; font-size:12.5px; cursor:pointer; }
+  footer { color:var(--muted); font-size:12.5px; margin-top:34px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>RBI / SEBI Regulations Assistant</h1>
+  <p class="sub">Answers come only from the indexed documents, each with a quote that is checked against its source. If the documents don't say, it says so.</p>
+
+  <div class="card">
+    <textarea id="q" placeholder="Ask a question, e.g. What are the KYC re-verification requirements for high-risk customers?"></textarea>
+    <div class="row">
+      <label for="reg" class="small">Regulator</label>
+      <select id="reg"><option value="">Any</option><option>RBI</option><option>SEBI</option></select>
+      <label for="yr" class="small">Documents from year</label>
+      <input id="yr" type="number" min="2000" max="2100" placeholder="optional">
+      <span class="spacer"></span>
+      <button id="cancel" style="display:none">Cancel</button>
+      <button id="ask" class="primary">Ask</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="status" id="status"><div class="spin"></div><div id="statusText"></div></div>
+  </div>
+
+  <div id="results"></div>
+  <footer>Information from the indexed documents only, not legal advice. Check the source document before acting on an answer.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const EXAMPLES = [
+  "What are the KYC re-verification requirements for high-risk customers?",
+  "How often must KYC be updated for medium-risk and low-risk customers?",
+  "What are the requirements for peer to peer lending platforms?",
+  "What is the penalty amount for late KYC updation?"
+];
+let busy = false, controller = null, timer = null;
+
+EXAMPLES.forEach((t) => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = t;
+  b.onclick = () => { $("q").value = t; $("q").focus(); };
+  $("chips").appendChild(b);
+});
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function setBusy(on) {
+  busy = on;
+  $("ask").disabled = on;
+  $("cancel").style.display = on ? "" : "none";
+  $("status").classList.toggle("on", on);
+  clearInterval(timer);
+  if (on) {
+    const t0 = Date.now();
+    const tick = () => {
+      const s = (Date.now() - t0) / 1000;
+      $("statusText").textContent = s < 20
+        ? `Searching and ranking passages… ${s.toFixed(1)}s`
+        : `Still working… ${s.toFixed(0)}s (ranking runs on CPU, so this can take a while)`;
+    };
+    tick(); timer = setInterval(tick, 200);
+  }
+}
+
+function sourceBlock(c) {
+  const d = el("details", "src");
+  const s = el("summary");
+  const t = el("div", "src-title");
+  t.appendChild(el("b", "", c.title));
+  t.appendChild(el("span", "", `${c.section || "n/a"} · pages ${c.pages[0]}–${c.pages[1]}`));
+  s.appendChild(t);
+  s.appendChild(el("span", "badge " + (c.verified ? "ok" : "bad"), c.verified ? "✓ quote verified" : "⚠ unverified"));
+  d.appendChild(s);
+  d.appendChild(el("blockquote", "", c.quote));
+  return d;
+}
+
+function renderResult(q, data, filters) {
+  const card = el("div", "card");
+  card.appendChild(el("p", "qline", q));
+  if (data.found) {
+    card.appendChild(el("p", "answer", data.answer));
+    const tools = el("div", "tools");
+    const copy = el("button", "link", "Copy answer");
+    copy.onclick = () => { navigator.clipboard.writeText(data.answer); copy.textContent = "Copied"; };
+    tools.appendChild(copy); card.appendChild(tools);
+    card.appendChild(el("h3", "", "Sources"));
+    data.citations.forEach((c) => card.appendChild(sourceBlock(c)));
+  } else {
+    card.appendChild(el("div", "banner nf", "Not found in the documents. Rather than guess, the assistant declines when the indexed documents don't clearly answer this."));
+  }
+  const m = data.metrics || {};
+  const meta = el("div", "meta");
+  const total = ((m.retrieve_ms || 0) + (m.generate_ms || 0)) / 1000;
+  [`⏱ ${total.toFixed(1)}s (search ${((m.retrieve_ms||0)/1000).toFixed(1)}s · answer ${((m.generate_ms||0)/1000).toFixed(1)}s)`,
+   `${m.input_tokens ?? 0} in / ${m.output_tokens ?? 0} out tokens`,
+   `$${(m.cost_usd ?? 0).toFixed(5)}`,
+   `retrieval confidence ${(data.confidence ?? 0).toFixed(2)}`].forEach((x) => meta.appendChild(el("span", "", x)));
+  card.appendChild(meta);
+  if (data.rewritten_query && data.rewritten_query !== q)
+    card.appendChild(el("div", "small", "Searched for: " + data.rewritten_query));
+  if (data.filters)
+    card.appendChild(el("div", "small", "Filters applied: " + JSON.stringify(data.filters)));
+  $("results").prepend(card);
+}
+
+function renderError(q, msg) {
+  const card = el("div", "card");
+  card.appendChild(el("p", "qline", q));
+  card.appendChild(el("div", "banner err", msg));
+  $("results").prepend(card);
+}
+
+async function ask() {
+  const q = $("q").value.trim();
+  if (!q || busy) return;
+  const body = { question: q, regulator: $("reg").value || null, date_from: $("yr").value ? Number($("yr").value) : null };
+  controller = new AbortController();
+  setBusy(true);
+  try {
+    const res = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify(body), signal: controller.signal });
+    if (!res.ok) throw new Error(`Server returned ${res.status}. Check the backend terminal for details.`);
+    renderResult(q, await res.json());
+    $("q").value = "";
+  } catch (e) {
+    if (e.name === "AbortError") renderError(q, "Cancelled.");
+    else renderError(q, e.message || "Could not reach the backend. Is it running?");
+  } finally {
+    setBusy(false);
+  }
+}
+
+$("ask").onclick = ask;
+$("cancel").onclick = () => controller && controller.abort();
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
+</script>
+</body>
+</html>

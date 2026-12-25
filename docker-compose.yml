@@ -1,0 +1,6 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    ports: ["7860:7860"]
+    volumes: ["./data:/app/data"]   # run `python -m rag.ingest` first so data/ has the index

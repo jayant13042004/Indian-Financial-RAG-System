@@ -1,0 +1,12 @@
+pymupdf
+sentence-transformers
+qdrant-client
+rank-bm25
+groq
+google-genai
+fastapi
+uvicorn
+streamlit
+requests
+numpy
+python-dotenv
